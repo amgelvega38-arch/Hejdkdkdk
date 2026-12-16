@@ -1,0 +1,64 @@
+name: Build IPA 5013
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Descomprimir proyecto
+        run: |
+          set -e
+          mkdir -p proyecto
+
+          ZIP_FILE=$(find . -maxdepth 1 -type f -iname "*.zip" -print -quit)
+
+          if [ -z "$ZIP_FILE" ]; then
+            echo "No se encontró el ZIP"
+            exit 1
+          fi
+
+          unzip -o "$ZIP_FILE" -d proyecto
+
+      - name: Buscar aplicación 5013
+        run: |
+          set -e
+
+          APP_PATH=$(find proyecto -type d -name "5013.app" -print -quit)
+
+          if [ -z "$APP_PATH" ]; then
+            echo "ERROR: No se encontró 5013.app"
+            exit 1
+          fi
+
+          if [ ! -f "$APP_PATH/Info.plist" ]; then
+            echo "ERROR: Falta Info.plist"
+            exit 1
+          fi
+
+          echo "APP_PATH=$APP_PATH" >> "$GITHUB_ENV"
+
+      - name: Crear IPA
+        run: |
+          set -e
+
+          rm -rf Payload
+          mkdir -p Payload
+
+          ditto "$APP_PATH" Payload/5013.app
+
+          zip -qry 5013.ipa Payload
+
+          unzip -t 5013.ipa
+
+      - name: Subir IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: 5013-IPA
+          path: 5013.ipa
